@@ -11,6 +11,13 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 from pathlib import Path
+import os
+from dotenv import load_dotenv  # Новый импорт
+
+# Загружаем переменные из .env файла
+load_dotenv()
+
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -19,13 +26,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-edd#zb1%ju=m7qwvqb6a*(#oa!_ndhuvk#rez38u=4=)#01%p1'
+# Если ключа нет в .env, возьмем запасной (но лучше, чтобы был)
+SECRET_KEY = os.getenv('SECRET_KEY', 'unsafe-secret-key')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# os.getenv возвращает строку. Нам нужно превратить строку 'True' в булево True.
+DEBUG = os.getenv('DEBUG') == 'True'
 
-ALLOWED_HOSTS = []
+# Разрешенные хосты. В продакшене здесь будет имя сайта.
+# Звездочка * разрешает всем (пока оставим так для простоты)
+ALLOWED_HOSTS = ['*']
+
+#ALLOWED_HOSTS = []
 
 
 # Application definition
@@ -42,6 +53,10 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    
+    # Добавляем сюда:
+    'whitenoise.middleware.WhiteNoiseMiddleware',
+    
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -116,3 +131,22 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Базовый URL для доступа к файлам в браузере
+MEDIA_URL = '/media/'
+# Физический путь на диске, где будет создана папка media
+# BASE_DIR — это папка, где лежит manage.py
+MEDIA_ROOT = BASE_DIR / 'media'
+# URL, по которому браузер ищет статику
+STATIC_URL = 'static/'
+
+# Папки, где мы (разработчики) храним статику
+STATICFILES_DIRS = [
+    BASE_DIR / 'gallery' / 'static',
+]
+
+# Папка, куда collectstatic соберет ВСЕ файлы для сервера (создастся сама)
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Включаем сжатие и кэширование статики для WhiteNoise
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'

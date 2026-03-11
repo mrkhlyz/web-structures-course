@@ -2,32 +2,163 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>3D Storage</title>
+    
+    <!-- Import Map для Three.js (ВАЖНО: убраны лишние пробелы в конце строк!) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    
+    {% load static %}
+    {% load gallery_extras %} {# Загружаем кастомные теги для пагинации #}
+    <link rel="stylesheet" href="{% static 'gallery/style.css' %}">
 </head>
 <body>
+    <!-- Блок уведомлений (должен быть внутри <body>) -->
+    {% if messages %}
+        <div class="messages-container">
+            {% for message in messages %}
+                <div class="alert {{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
     <header>
-        <!-- {{ ... }} — это переменная. Мы передадим её из Python -->
         <h1>{{ page_title }}</h1>
     </header>
+    
+    <!-- Блок поиска и фильтров -->
+    <div class="toolbar">
+        <form action="{% url 'home' %}" method="get" style="display: flex; width: 100%; gap: 10px; align-items: center;">
+            <!-- 1. Поле поиска -->
+            <input type="text" name="q" class="search-input"
+                placeholder="Найти 3D модель..."
+                value="{{ request.GET.q|default:'' }}">
+
+            <!-- 2. Сортировка -->
+            <select name="ordering" class="sort-select" onchange="this.form.submit()">
+                <option value="new"{% if request.GET.ordering == 'new' %}selected{% endif %}>Сначала новые</option>
+                <option value="old"{% if request.GET.ordering == 'old' %}selected{% endif %}>Сначала старые</option>
+                <option value="name"{% if request.GET.ordering == 'name' %}selected{% endif %}>По имени (А-Я)</option>
+            </select>
+
+            <!-- 3. Кнопка -->
+            <button type="submit" class="search-btn">Найти</button>
+
+            <!-- 4. Кнопка сброса (если поиск активен) -->
+            {% if request.GET.q or request.GET.ordering %}
+                <a href="{% url 'home' %}" class="reset-link">✖ Сбросить</a>
+            {% endif %}
+        </form>
+    </div>
+    
     <main>
         <h2>Доступные ассеты:</h2>
-        <!-- Цикл for в шаблоне Django -->
-        <ul>
-            {% for asset in assets %}
-                <li>
-                <strong>{{ asset.name }}</strong>
-                    <small>(Размер: {{ asset.file_size }})</small>
-                    <!-- Ссылка-заглушка -->
-                    <a href="#">[Скачать]</a>
-                </li>
+        
+        <div class="gallery-grid">
+            {% for asset in page_obj %}
+                <div class="card">
+                    <h3 class="card-title">{{ asset.title }}</h3>
+                    
+                    <!-- Контейнер для 3D-модели с ленивой загрузкой -->
+                    <div class="card-preview js-load-3d" 
+                         id="model-container-{{ asset.id }}"
+                         data-url="{{ asset.file.url }}"
+                         {% if asset.image %}
+                            style="background-image: url('{{ asset.image.url }}');"
+                         {% endif %}
+                    >
+                        {% if asset.image %}
+                            <div class="play-btn">▶</div>
+                        {% else %}
+                            <span style="font-size: 2rem;">🎲</span>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Информация о файле -->
+                    <div class="card-info">
+                        <small>(Размер: {{ asset.file.size|filesizeformat }})</small>
+                        <a href="{{ asset.file.url }}" download class="download-btn">[Скачать файл]</a>
+                    </div>
+                </div>
             {% empty %}
-                <!-- Этот блок сработает, если список assets пустой -->
-                <li>Нет доступных моделей.</li>
+                <div style="grid-column: 1/-1; text-align: center; padding: 40px;">
+                    {% if request.GET.q %}
+                        <!-- Если был поиск -->
+                        <h3>По запросу "<b>{{ request.GET.q }}</b>" ничего не найдено 🕵️♂️</h3>
+                        <p>Попробуйте изменить запрос или <a href="{% url 'home' %}">сбросить фильтры</a>.</p>
+                    {% else %}
+                        <!-- Если база реально пуста -->
+                        <h3>Нет доступных ассетов</h3>
+                        <p>Загрузите первую модель!</p>
+                    {% endif %}
+                </div>
             {% endfor %}
-        </ul>
+        </div>
+
+        <!-- Блок Пагинации -->
+        {% if page_obj.paginator.num_pages > 1 %}
+        <div class="pagination">
+            <span class="step-links">
+                {% if page_obj.has_previous %}
+                    <a href="?{% param_replace request page=1 %}">&laquo; Первая</a>
+                    <a href="?{% param_replace request page=page_obj.previous_page_number %}">Назад</a>
+                {% endif %}
+
+                <span class="current">
+                    Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}
+                </span>
+
+                {% if page_obj.has_next %}
+                    <a href="?{% param_replace request page=page_obj.next_page_number %}">Далее</a>
+                    <a href="?{% param_replace request page=page_obj.paginator.num_pages %}">Последняя &raquo;</a>
+                {% endif %}
+            </span>
+        </div>
+        {% endif %}
+        
+        <a href="/about/" class="nav-link">О нас</a>
+        <a href="{% url 'upload' %}" class="upload-link">+ Загрузить модель</a>
     </main>
+    
     <footer>
         <p>&copy; 2024 Web Structures Course</p>
     </footer>
+
+    <!-- Подключение скрипта для ленивой загрузки 3D -->
+    <script type="module">
+        import { loadModel } from "{% static 'gallery/js/viewer.js' %}";
+
+        const containers = document.querySelectorAll('.js-load-3d');
+        containers.forEach(container => {
+            container.addEventListener('click', function() {
+                // Проверка: Если внутри уже есть canvas, значит модель уже загружена
+                if (this.querySelector('canvas')) return;
+                
+                // Удаляем ТОЛЬКО кнопку Play
+                const playBtn = this.querySelector('.play-btn');
+                if (playBtn) {
+                    playBtn.remove();
+                }
+                
+                // Запускаем загрузку 3D
+                const id = this.id;
+                const url = this.dataset.url;
+                
+                if (url) {
+                    console.log("Загружаю 3D по требованию:", url);
+                    loadModel(id, url);
+                }
+            });
+        });
+    </script>
 </body>
 </html>
