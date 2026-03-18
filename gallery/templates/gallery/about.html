@@ -2,12 +2,45 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>О проекте</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>О проекте - 3D Storage</title>
+    
+    <!-- Preconnect для быстрой загрузки шрифтов -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'gallery/style.css' %}">
 </head>
 <body>
-    <h1>{{ page_title }}</h1>
-    <p>Это сделано Полиной Хлызовой в рамках курса Web Структуры.</p>
+    <header>
+        <h1>{{ page_title }}</h1>
+    </header>
     
-    <a href="/">На главную</a> 
+    <main class="about-container">
+        <div class="about-card">
+            
+            
+            <div class="about-team">
+                <h3>Над проектом работали</h3>
+                <div class="team-grid">
+                    <div class="team-member">
+                        <h4>mrkhlyz и квен</h4>
+                        <p>Разнорабочие</p>
+                    </div>
+                    <!-- Добавьте больше членов команды -->
+                </div>
+            </div>
+        </div>
+        
+        <div class="about-cta">
+            <a href="{% url 'home' %}" class="nav-link">Вернуться на главную</a>
+        </div>
+    </main>
+    
+    <footer>
+        <p>&copy; 2026 Web Structures Course</p>
+    </footer>
 </body>
 </html>
